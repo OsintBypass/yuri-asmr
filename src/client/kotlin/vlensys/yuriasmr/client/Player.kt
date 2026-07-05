@@ -78,11 +78,15 @@ object Player {
 	private fun run(input: String, search: Boolean) {
 		val item = if (search) Random.nextInt(1, 16) else 0
 		val resolved = try {
-			resolve(input, item)
+			if (AsmrConfig.searchSource == SearchSource.ARCHIVE_ORG) {
+				resolveArchiveOrg(input)
+			} else {
+				resolve(input, item)
+			}
 		} catch (e: Exception) {
 			if (!stopFlag) {
-				Status.line = "yt-dlp not working"
-				Chat.send("cant run yt-dlp, is it installed?")
+				Status.line = if (AsmrConfig.searchSource == SearchSource.ARCHIVE_ORG) "archive.org not working" else "yt-dlp not working"
+				Chat.send(if (AsmrConfig.searchSource == SearchSource.ARCHIVE_ORG) "cant search archive.org" else "cant run yt-dlp, is it installed?")
 			}
 			return
 		}
@@ -144,6 +148,62 @@ object Player {
 		val vidTitle = lines.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return null
 		val url = lines.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
 		return vidTitle to url
+	}
+
+	/**
+	 * Resolve search query using archive.org
+	 * For archive.org, we directly use the URL if it's provided, or search for the query
+	 */
+	private fun resolveArchiveOrg(input: String): Pair<String, String>? {
+		return try {
+			// If input is a direct archive.org URL, extract identifier
+			if (input.contains("archive.org/details/") || input.contains("archive.org/download/")) {
+				val identifier = extractArchiveIdentifier(input)
+				if (identifier != null) {
+					val title = identifier // Default to identifier, we could fetch real title from metadata
+					val audioUrl = ArchiveOrg.getAudioUrl(identifier) ?: "https://archive.org/download/$identifier/$identifier.mp3"
+					return title to audioUrl
+				}
+			}
+			
+			// Otherwise, search archive.org
+			val results = ArchiveOrg.search(input, maxResults = 15)
+			if (results.isNotEmpty()) {
+				// Return the first result
+				return results.first()
+			}
+			
+			null
+		} catch (e: Exception) {
+			throw RuntimeException("archive.org search failed: ${e.message}")
+		}
+	}
+
+	/**
+	 * Extract identifier from archive.org URL
+	 */
+	private fun extractArchiveIdentifier(url: String): String? {
+		// Try details URL first: https://archive.org/details/identifier
+		val detailsPrefix = "archive.org/details/"
+		val detailsIndex = url.indexOf(detailsPrefix)
+		if (detailsIndex != -1) {
+			val start = detailsIndex + detailsPrefix.length
+			val end = url.indexOfAny(charArrayOf('/', '?', '#', ' '), start)
+			if (end == -1) return url.substring(start)
+			if (end > start) return url.substring(start, end)
+		}
+		
+		// Try download URL: https://archive.org/download/identifier/file.mp3
+		val downloadPrefix = "archive.org/download/"
+		val downloadIndex = url.indexOf(downloadPrefix)
+		if (downloadIndex != -1) {
+			val start = downloadIndex + downloadPrefix.length
+			val end = url.indexOf('/', start)
+			if (end == -1) return url.substring(start)
+			if (end > start) return url.substring(start, end)
+		}
+		
+		return null
 	}
 
 	private fun stream(url: String) {

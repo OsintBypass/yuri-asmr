@@ -39,6 +39,15 @@ class AsmrScreen : Screen(Component.literal("yuri asmr")) {
 		y += 16
 
 		addRenderableWidget(
+			Button.builder(searchSourceLabel(), Button.OnPress {
+				AsmrConfig.searchSource = if (AsmrConfig.searchSource == SearchSource.YOUTUBE) SearchSource.ARCHIVE_ORG else SearchSource.YOUTUBE
+				AsmrConfig.save()
+				it.message = searchSourceLabel()
+			}).bounds(cx - 100, y, 200, 20).build()
+		)
+		y += 22
+
+		addRenderableWidget(
 			Button.builder(qualityLabel(), Button.OnPress {
 				AsmrConfig.quality = AsmrConfig.quality.next()
 				AsmrConfig.save()
@@ -139,9 +148,12 @@ class AsmrScreen : Screen(Component.literal("yuri asmr")) {
 	}
 
 	private fun isUrl(s: String) = s.startsWith("http://") || s.startsWith("https://") ||
-		Regex("""^[\w-]+(\.[\w-]+)+(/.*)?$""").matches(s)
+		Regex("""^[\w-]+(\.[\w-]+)+(/.*)?$""").matches(s) ||
+		s.contains("archive.org/")
 
 	private fun qualityLabel() = Component.literal("quality: ${AsmrConfig.quality.label}")
+
+	private fun searchSourceLabel() = Component.literal("source: ${AsmrConfig.searchSource.name.lowercase()}")
 
 	private fun openSetup() {
 		val mc = Minecraft.getInstance()

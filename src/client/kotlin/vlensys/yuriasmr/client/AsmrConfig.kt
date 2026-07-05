@@ -13,6 +13,11 @@ enum class Quality(val label: String, val format: String) {
 	fun next(): Quality = entries[(ordinal + 1) % entries.size]
 }
 
+enum class SearchSource {
+	YOUTUBE,
+	ARCHIVE_ORG
+}
+
 object AsmrConfig {
 	val dir: Path = FabricLoader.getInstance().configDir.resolve("yuri-asmr")
 	private val file: Path = dir.resolve("config.properties")
@@ -26,6 +31,7 @@ object AsmrConfig {
 	var ffmpegPath: String = ""
 	var backgroundOn: Boolean = false
 	var lastSearch: String = ""
+	var searchSource: SearchSource = SearchSource.YOUTUBE
 
 	fun load() {
 		if (!Files.exists(file)) return
@@ -40,6 +46,7 @@ object AsmrConfig {
 		ffmpegPath = p.getProperty("ffmpegPath", "")
 		backgroundOn = p.getProperty("backgroundOn", "false").toBoolean()
 		lastSearch = p.getProperty("lastSearch", "")
+		searchSource = runCatching { SearchSource.valueOf(p.getProperty("searchSource", searchSource.name)) }.getOrDefault(searchSource)
 	}
 
 	fun save() {
@@ -54,6 +61,7 @@ object AsmrConfig {
 		p.setProperty("ffmpegPath", ffmpegPath)
 		p.setProperty("backgroundOn", backgroundOn.toString())
 		p.setProperty("lastSearch", lastSearch)
+		p.setProperty("searchSource", searchSource.name)
 		Files.newOutputStream(file).use { p.store(it, null) }
 	}
 }
