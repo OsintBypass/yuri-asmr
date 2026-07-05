@@ -97,6 +97,20 @@ object Player {
 		title = resolved.first
 		Status.line = "playing: ${resolved.first}"
 		Chat.send("now playing: ${resolved.first}")
+		// Check if ffmpeg is available before streaming
+		val ffmpegPath = Binaries.ffmpeg()
+		if (ffmpegPath != "ffmpeg" && !java.nio.file.Files.exists(java.nio.file.Path.of(ffmpegPath))) {
+			val testProc = ProcessBuilder(ffmpegPath, "-version")
+				.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+				.redirectError(ProcessBuilder.Redirect.DISCARD)
+				.start()
+			val testExit = testProc.waitFor()
+			if (testExit != 0) {
+				Status.line = "ffmpeg not working"
+				Chat.send("cant run ffmpeg, is it installed?")
+				return
+			}
+		}
 		stream(resolved.second)
 	}
 
