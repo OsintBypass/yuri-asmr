@@ -101,12 +101,32 @@ object Player {
 	}
 
 	private fun resolve(input: String, item: Int): Pair<String, String>? {
-		val args = mutableListOf(Binaries.ytDlp(), "-q", "--no-warnings")
+		val ytDlpPath = Binaries.ytDlp()
+		// Check if yt-dlp binary exists and is executable before trying to use it
+		if (ytDlpPath != "yt-dlp" && !java.nio.file.Files.exists(java.nio.file.Path.of(ytDlpPath))) {
+			return null
+		}
+		val args = mutableListOf(ytDlpPath, "-q", "--no-warnings")
 		if (item > 0) args.addAll(listOf("--playlist-items", item.toString()))
 		args.addAll(listOf("--print", "%(title)s", "--print", "%(webpage_url)s", input))
-		val proc = ProcessBuilder(args).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+		val proc = ProcessBuilder(args)
+			.redirectError(ProcessBuilder.Redirect.DISCARD)
+			.start()
 		val lines = proc.inputStream.bufferedReader().use { it.readLines() }
-		proc.waitFor()
+		val exitCode = proc.waitFor()
+		// If process failed (non-zero exit) or we didn't get expected output, check if yt-dlp is available
+		if (exitCode != 0 || lines.size < 2) {
+			// Try to check if yt-dlp works at all
+			val testProc = ProcessBuilder(ytDlpPath, "--version")
+				.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+				.redirectError(ProcessBuilder.Redirect.DISCARD)
+				.start()
+			val testExit = testProc.waitFor()
+			if (testExit != 0) {
+				// yt-dlp is not working, throw to trigger the error message
+				throw RuntimeException("yt-dlp not found or not working")
+			}
+		}
 		val vidTitle = lines.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return null
 		val url = lines.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
 		return vidTitle to url
